@@ -39,6 +39,9 @@ func main() {
     http.HandleFunc("/edit", handlers.RequireAuth(handlers.EditExpenseFormHandler))
     http.HandleFunc("/update", handlers.RequireAuth(handlers.UpdateExpenseHandler))
     http.HandleFunc("/register", handlers.RegisterHandler)
+    http.HandleFunc("/stats", handlers.RequireAuth(handlers.StatsPageHandler))
+    http.HandleFunc("/api/stats/by-category", handlers.RequireAuth(handlers.StatsByCategoryAPIHandler))
+    http.HandleFunc("/api/stats/by-month", handlers.RequireAuth(handlers.StatsByMonthAPIHandler))
     fmt.Println("Сервер запущен на http://localhost:8080")
     if err := http.ListenAndServe(":8080", nil); err != nil {
         fmt.Printf("Ошибка запуска сервера: %v\n", err)

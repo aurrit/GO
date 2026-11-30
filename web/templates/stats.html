@@ -1,0 +1,58 @@
+{{define "stats"}}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Статистика</title>
+</head>
+<body>
+  <p><a href="/">← К списку трат</a></p>
+  <h1>Статистика</h1>
+
+  <div style="max-width: 500px;">
+    <h2>Траты по категориям</h2>
+    <canvas id="categoryChart"></canvas>
+  </div>
+
+  <div style="max-width: 700px;">
+    <h2>Траты по месяцам</h2>
+    <canvas id="monthChart"></canvas>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const monthNames = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+
+    async function loadCategoryChart() {
+      const resp = await fetch('/api/stats/by-category');
+      const data = await resp.json();
+      new Chart(document.getElementById('categoryChart'), {
+        type: 'pie',
+        data: {
+          labels: data.map(d => d.category),
+          datasets: [{ data: data.map(d => d.total) }]
+        }
+      });
+    }
+
+    async function loadMonthChart() {
+      const resp = await fetch('/api/stats/by-month');
+      const data = await resp.json();
+      const totals = new Array(12).fill(0);
+      data.forEach(d => { totals[d.month - 1] = d.total; });
+      new Chart(document.getElementById('monthChart'), {
+        type: 'bar',
+        data: {
+          labels: monthNames,
+          datasets: [{ label: 'Сумма, ₽', data: totals }]
+        },
+        options: { scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    loadCategoryChart();
+    loadMonthChart();
+  </script>
+</body>
+</html>
+{{end}}
