@@ -43,7 +43,8 @@ func main() {
     http.HandleFunc("/api/stats/by-category", handlers.RequireAuth(handlers.StatsByCategoryAPIHandler))
     http.HandleFunc("/api/stats/by-month", handlers.RequireAuth(handlers.StatsByMonthAPIHandler))
     fmt.Println("Сервер запущен на http://localhost:8080")
-    if err := http.ListenAndServe(":8080", nil); err != nil {
+
+    if err := http.ListenAndServe(":8080", handlers.Logging(handlers.Recover(http.DefaultServeMux))); err != nil {
         fmt.Printf("Ошибка запуска сервера: %v\n", err)
     }
 }

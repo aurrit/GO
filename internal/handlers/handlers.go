@@ -27,6 +27,14 @@ func SetRepositories(e *repository.ExpenseRepository, c *repository.CategoryRepo
 }
 
 func IndexHandler(w http.ResponseWriter, r *http.Request) {
+    if r.URL.Path != "/" {
+        renderError(w, http.StatusNotFound)
+        return
+    }
+    renderIndex(w, r, http.StatusOK, "", models.Expense{})
+}
+
+func renderIndex(w http.ResponseWriter, r *http.Request, status int, errMsg string, form models.Expense) {
     q := r.URL.Query()
     categoryID, _ := strconv.Atoi(q.Get("category"))
     filter := models.ExpenseFilter{
@@ -37,12 +45,12 @@ func IndexHandler(w http.ResponseWriter, r *http.Request) {
 
     expenses, err := repo.GetAll(currentUserID(r), filter)
     if err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
     categories, err := categoryRepo.GetAll()
     if err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
 
@@ -50,7 +58,11 @@ func IndexHandler(w http.ResponseWriter, r *http.Request) {
         Expenses   []models.Expense
         Categories []models.Category
         Filter     models.ExpenseFilter
-    }{expenses, categories, filter}
+        Error      string
+        Form       models.Expense
+    }{expenses, categories, filter, errMsg, form}
+
+    w.WriteHeader(status)
     templates.ExecuteTemplate(w, "layout", data)
 }
 
@@ -61,17 +73,14 @@ func AddExpenseHandler(w http.ResponseWriter, r *http.Request) {
     }
 
     r.ParseForm()
-    amount, _ := strconv.ParseFloat(r.FormValue("amount"), 64)
-    categoryID, _ := strconv.Atoi(r.FormValue("category_id"))
+    expense, errMsg := parseExpenseForm(r)
+    if errMsg != "" {
+        renderIndex(w, r, http.StatusBadRequest, errMsg, expense)
+        return
+    }
 
-    err := repo.Create(currentUserID(r), models.Expense{
-        Amount:      amount,
-        Description: r.FormValue("description"),
-        Date:        r.FormValue("date"),
-        CategoryID:  categoryID,
-    })
-    if err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+    if err := repo.Create(currentUserID(r), expense); err != nil {
+        serverError(w, err)
         return
     }
 
@@ -86,31 +95,38 @@ func DeleteExpenseHandler(w http.ResponseWriter, r *http.Request) {
 
     id, _ := strconv.Atoi(r.FormValue("id"))
     if err := repo.Delete(currentUserID(r), id); err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
 
     http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func EditExpenseFormHandler(w http.ResponseWriter, r *http.Request) {
-    id, _ := strconv.Atoi(r.URL.Query().Get("id"))
-    expense, err := repo.GetByID(currentUserID(r), id)
-    if err != nil {
-        http.Error(w, "Трата не найдена", http.StatusNotFound)
-        return
-    }
+func renderEdit(w http.ResponseWriter, status int, expense models.Expense, errMsg string) {
     categories, err := categoryRepo.GetAll()
     if err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
 
     data := struct {
         Expense    models.Expense
         Categories []models.Category
-    }{expense, categories}
+        Error      string
+    }{expense, categories, errMsg}
+
+    w.WriteHeader(status)
     templates.ExecuteTemplate(w, "edit", data)
+}
+
+func EditExpenseFormHandler(w http.ResponseWriter, r *http.Request) {
+    id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+    expense, err := repo.GetByID(currentUserID(r), id)
+    if err != nil {
+        renderError(w, http.StatusNotFound)
+        return
+    }
+    renderEdit(w, http.StatusOK, expense, "")
 }
 
 func UpdateExpenseHandler(w http.ResponseWriter, r *http.Request) {
@@ -121,18 +137,15 @@ func UpdateExpenseHandler(w http.ResponseWriter, r *http.Request) {
 
     r.ParseForm()
     id, _ := strconv.Atoi(r.FormValue("id"))
-    amount, _ := strconv.ParseFloat(r.FormValue("amount"), 64)
-    categoryID, _ := strconv.Atoi(r.FormValue("category_id"))
+    expense, errMsg := parseExpenseForm(r)
+    expense.ID = id
+    if errMsg != "" {
+        renderEdit(w, http.StatusBadRequest, expense, errMsg)
+        return
+    }
 
-    err := repo.Update(currentUserID(r), models.Expense{
-        ID:          id,
-        Amount:      amount,
-        Description: r.FormValue("description"),
-        Date:        r.FormValue("date"),
-        CategoryID:  categoryID,
-    })
-    if err != nil {
-        http.Error(w, "Ошибка базы данных", http.StatusInternalServerError)
+    if err := repo.Update(currentUserID(r), expense); err != nil {
+        serverError(w, err)
         return
     }
 
@@ -167,7 +180,7 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 
     hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
     if err != nil {
-        http.Error(w, "Внутренняя ошибка", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
 
@@ -212,12 +225,12 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
     sessionID, err := newSessionID()
     if err != nil {
-        http.Error(w, "Внутренняя ошибка", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
     expires := time.Now().Add(24 * time.Hour)
     if err := sessionRepo.Create(sessionID, user.ID, expires); err != nil {
-        http.Error(w, "Внутренняя ошибка", http.StatusInternalServerError)
+        serverError(w, err)
         return
     }
 

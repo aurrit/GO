@@ -44,18 +44,19 @@
 </table>
 
 <h3>Добавить трату</h3>
+{{if .Error}}<p style="color:#c00;">{{.Error}}</p>{{end}}
 <form method="POST" action="/add">
-    <label>Сумма: <input type="number" step="0.01" name="amount" required></label><br>
-    <label>Описание: <input type="text" name="description" required></label><br>
+    <label>Сумма: <input type="number" step="0.01" name="amount" value="{{if .Form.Amount}}{{.Form.Amount}}{{end}}" required></label><br>
+    <label>Описание: <input type="text" name="description" value="{{.Form.Description}}" required></label><br>
     <label>Категория:
         <select name="category_id">
             <option value="0">Без категории</option>
             {{range .Categories}}
-            <option value="{{.ID}}">{{.Name}}</option>
+            <option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>
             {{end}}
         </select>
     </label><br>
-    <label>Дата: <input type="date" name="date" required></label><br>
+    <label>Дата: <input type="date" name="date" value="{{.Form.Date}}" required></label><br>
     <button type="submit">Добавить</button>
 </form>
 {{end}}
