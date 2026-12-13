@@ -3,26 +3,24 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Учёт трат</title>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <header>
+    <header class="site-header">
         <h1>Учёт личных трат</h1>
         <nav>
             <a href="/">Список трат</a>
             <a href="/stats">Статистика</a>
+            <a href="/export.csv">Экспорт CSV</a>
             <a href="/logout">Выйти</a>
         </nav>
-
     </header>
-
     <main>
         {{template "content" .}}
     </main>
-
-    <footer>
-        <p>Семестровое задание — Go</p>
-    </footer>
+    <footer><p>Семестровое задание — Go</p></footer>
 </body>
 </html>
 {{end}}
