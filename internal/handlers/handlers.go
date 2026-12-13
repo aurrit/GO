@@ -236,7 +236,7 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
     http.SetCookie(w, &http.Cookie{
         Name:     "session_id",
-        Value:    sessionID,
+        Value:    signedSessionCookie(sessionID),
         Path:     "/",
         Expires:  expires,
         HttpOnly: true,
@@ -247,7 +247,9 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
 func LogoutHandler(w http.ResponseWriter, r *http.Request) {
     if c, err := r.Cookie("session_id"); err == nil {
-        sessionRepo.Delete(c.Value)
+        if sessionID, valid := verifiedSessionID(c.Value); valid {
+            sessionRepo.Delete(sessionID)
+        }
     }
     http.SetCookie(w, &http.Cookie{
         Name:   "session_id",
